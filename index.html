@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>五子棋游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #e94560;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-info {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        .player-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        .player-info.active {
+            background: rgba(233, 69, 96, 0.4);
+            box-shadow: 0 0 15px rgba(233, 69, 96, 0.5);
+        }
+
+        .stone {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .stone.black {
+            background: radial-gradient(circle at 30% 30%, #666, #000);
+            box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .stone.white {
+            background: radial-gradient(circle at 30% 30%, #fff, #ddd);
+            box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-container {
+            position: relative;
+            background: #deb887;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(15, 30px);
+            grid-template-rows: repeat(15, 30px);
+            background: #deb887;
+            position: relative;
+        }
+
+        .cell {
+            width: 30px;
+            height: 30px;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .cell::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #8b4513;
+        }
+
+        .cell::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background: #8b4513;
+        }
+
+        .cell.stone::before,
+        .cell.stone::after {
+            display: none;
+        }
+
+        .stone-piece {
+            position: absolute;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .stone-piece.black {
+            background: radial-gradient(circle at 8px 8px, #666, #000);
+            box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .stone-piece.white {
+            background: radial-gradient(circle at 8px 8px, #fff, #ccc);
+            box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .stone-piece.last-move {
+            box-shadow: 0 0 0 3px #e94560, 0 0 15px rgba(233, 69, 96, 0.8);
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+
+        .btn-primary {
+            background: #e94560;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #ff6b6b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(233, 69, 96, 0.4);
+        }
+
+        .btn-secondary {
+            background: #4a4a6a;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #6a6a8a;
+            transform: translateY(-2px);
+        }
+
+        .winner-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .winner-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .winner-box {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            padding: 40px 60px;
+            border-radius: 20px;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.3s ease;
+        }
+
+        .winner-overlay.show .winner-box {
+            transform: scale(1);
+        }
+
+        .winner-text {
+            color: #e94560;
+            font-size: 2rem;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .winner-stone {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            margin: 20px auto;
+        }
+
+        .winner-stone.black {
+            background: radial-gradient(circle at 18px 18px, #666, #000);
+        }
+
+        .winner-stone.white {
+            background: radial-gradient(circle at 18px 18px, #fff, #ccc);
+        }
+
+        /* 棋盘星位标记 */
+        .star-point {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #000;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .score-display {
+            color: #aaa;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎮 五子棋</h1>
+    
+    <div class="game-info">
+        <div class="player-info active" id="playerBlack">
+            <span class="stone black"></span>
+            <span>黑方</span>
+        </div>
+        <div class="player-info" id="playerWhite">
+            <span class="stone white"></span>
+            <span>白方</span>
+        </div>
+    </div>
+    
+    <div class="game-container">
+        <div id="board"></div>
+    </div>
+    
+    <div class="controls">
+        <button class="btn-primary" onclick="restartGame()">重新开始</button>
+        <button class="btn-secondary" onclick="undoMove()">悔棋</button>
+    </div>
+
+    <div class="score-display">
+        当前步数: <span id="moveCount">0</span>
+    </div>
+
+    <div class="winner-overlay" id="winnerOverlay">
+        <div class="winner-box">
+            <div class="winner-text" id="winnerText">🎉 游戏结束 🎉</div>
+            <div class="winner-stone" id="winnerStone"></div>
+            <button class="btn-primary" onclick="restartGame()">再来一局</button>
+        </div>
+    </div>
+
+    <script>
+        // 游戏常量
+        const BOARD_SIZE = 15;
+        const EMPTY = 0;
+        const BLACK = 1;
+        const WHITE = 2;
+
+        // 游戏状态
+        let board = [];
+        let currentPlayer = BLACK;
+        let gameOver = false;
+        let moveHistory = [];
+
+        // 初始化棋盘
+        function initBoard() {
+            board = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(EMPTY));
+        }
+
+        // 绘制棋盘
+        function drawBoard() {
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+
+            // 绘制星位
+            const starPoints = [
+                [3, 3], [3, 7], [3, 11],
+                [7, 3], [7, 7], [7, 11],
+                [11, 3], [11, 7], [11, 11]
+            ];
+
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    cell.addEventListener('click', () => handleClick(row, col));
+                    
+                    // 检查是否是星位
+                    if (starPoints.some(([r, c]) => r === row && c === col)) {
+                        const starPoint = document.createElement('div');
+                        starPoint.className = 'star-point';
+                        cell.appendChild(starPoint);
+                    }
+                    
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        // 处理点击事件
+        function handleClick(row, col) {
+            if (gameOver || board[row][col] !== EMPTY) {
+                return;
+            }
+
+            // 落子
+            board[row][col] = currentPlayer;
+            moveHistory.push({ row, col, player: currentPlayer });
+
+            // 更新界面
+            updateBoard();
+            updatePlayerInfo();
+
+            // 检查是否获胜
+            if (checkWin(row, col, currentPlayer)) {
+                gameOver = true;
+                showWinner(currentPlayer);
+                return;
+            }
+
+            // 切换玩家
+            currentPlayer = currentPlayer === BLACK ? WHITE : BLACK;
+        }
+
+        // 更新棋盘显示
+        function updateBoard() {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(cell => {
+                const row = parseInt(cell.dataset.row);
+                const col = parseInt(cell.dataset.col);
+                const value = board[row][col];
+
+                // 移除旧的棋子
+                const oldStone = cell.querySelector('.stone-piece');
+                if (oldStone) {
+                    oldStone.remove();
+                }
+
+                if (value !== EMPTY) {
+                    const stone = document.createElement('div');
+                    stone.className = `stone-piece ${value === BLACK ? 'black' : 'white'}`;
+                    
+                    // 标记最后一步
+                    if (moveHistory.length > 0) {
+                        const lastMove = moveHistory[moveHistory.length - 1];
+                        if (lastMove.row === row && lastMove.col === col) {
+                            stone.classList.add('last-move');
+                        }
+                    }
+                    
+                    cell.appendChild(stone);
+                    cell.classList.add('stone');
+                }
+            });
+
+            // 更新步数显示
+            document.getElementById('moveCount').textContent = moveHistory.length;
+        }
+
+        // 更新玩家信息显示
+        function updatePlayerInfo() {
+            document.getElementById('playerBlack').classList.toggle('active', currentPlayer === BLACK);
+            document.getElementById('playerWhite').classList.toggle('active', currentPlayer === WHITE);
+        }
+
+        // 检查获胜
+        function checkWin(row, col, player) {
+            const directions = [
+                [0, 1],   // 水平
+                [1, 0],   // 垂直
+                [1, 1],   // 对角线 \
+                [1, -1]   // 对角线 /
+            ];
+
+            for (const [dx, dy] of directions) {
+                let count = 1;
+
+                // 正方向
+                let r = row + dx;
+                let c = col + dy;
+                while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+                    count++;
+                    r += dx;
+                    c += dy;
+                }
+
+                // 反方向
+                r = row - dx;
+                c = col - dy;
+                while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c] === player) {
+                    count++;
+                    r -= dx;
+                    c -= dy;
+                }
+
+                if (count >= 5) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // 显示获胜者
+        function showWinner(player) {
+            const overlay = document.getElementById('winnerOverlay');
+            const winnerText = document.getElementById('winnerText');
+            const winnerStone = document.getElementById('winnerStone');
+
+            winnerText.textContent = player === BLACK ? '黑方获胜!' : '白方获胜!';
+            winnerStone.className = `winner-stone ${player === BLACK ? 'black' : 'white'}`;
+            overlay.classList.add('show');
+        }
+
+        // 重新开始
+        function restartGame() {
+            initBoard();
+            currentPlayer = BLACK;
+            gameOver = false;
+            moveHistory = [];
+            
+            document.getElementById('winnerOverlay').classList.remove('show');
+            drawBoard();
+            updatePlayerInfo();
+        }
+
+        // 悔棋
+        function undoMove() {
+            if (moveHistory.length === 0 || gameOver) {
+                return;
+            }
+
+            const lastMove = moveHistory.pop();
+            board[lastMove.row][lastMove.col] = EMPTY;
+            currentPlayer = lastMove.player;
+
+            updateBoard();
+            updatePlayerInfo();
+        }
+
+        // 页面加载完成后初始化游戏
+        document.addEventListener('DOMContentLoaded', () => {
+            initBoard();
+            drawBoard();
+        });
+    </script>
+</body>
+</html>
